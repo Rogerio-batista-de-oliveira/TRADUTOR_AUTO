@@ -1,0 +1,22 @@
+# Ambiente Virtual (Pasta pesada que não deve ir ao GitHub)
+venv/
+.venv/
+env/
+
+# Cache do Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Arquivos de Áudio temporários (Para não subir suas gravações de teste)
+static/*.wav
+static/*.mp3
+request_audio.wav
+resposta.mp3
+
+# Configurações do VS Code
+.vscode/
+
+# Arquivos de sistema do Windows
+Thumbs.db
+desktop.ini

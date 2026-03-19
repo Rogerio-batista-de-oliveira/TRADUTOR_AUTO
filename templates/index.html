@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Android Tradutor Autônomo</title>
+    <style>
+        /* Estilos Globais - Dark Mode Moderno */
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .main-container {
+            text-align: center;
+            background-color: #1e1e1e;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 90%;
+            max-width: 450px;
+        }
+
+        h1 { font-size: 24px; margin-bottom: 10px; color: #ffffff; }
+        p.description { color: #a0a0a0; margin-bottom: 30px; font-size: 14px; }
+
+        .controls { margin-bottom: 30px; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #4caf50; }
+        
+        select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            background-color: #333;
+            color: white;
+            border: 1px solid #444;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        /* --- O ROBÔ --- */
+        .android-button-container { margin-bottom: 20px; }
+        #robot-icon {
+            font-size: 100px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            user-select: none;
+        }
+
+        #robot-icon.recording {
+            animation: pulse-green 1.5s infinite;
+            filter: drop-shadow(0 0 15px #00e676);
+        }
+
+        @keyframes pulse-green {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        #status-text { font-size: 16px; margin-top: 10px; color: #a0a0a0; }
+        .recording-active { color: #00e676 !important; font-weight: bold; }
+
+        .result-chat {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #252525;
+            border-radius: 12px;
+            text-align: left;
+            border-left: 4px solid #4caf50;
+        }
+
+        .chat-line strong { color: #4caf50; display: block; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <h1>Android Tradutor</h1>
+        <p class="description">Identificação automática do que você fala.</p>
+
+        <div class="controls">
+            <label for="idioma">Traduzir para:</label>
+            <select id="idioma">
+                <option value="Espanhol">Espanhol (Castellano)</option>
+                <option value="Inglês">Inglês</option>
+                <option value="Francês">Francês</option>
+                <option value="Alemão">Alemão</option>
+            </select>
+        </div>
+
+        <div class="android-button-container">
+            <div id="robot-icon" title="Clique para falar">🤖</div>
+        </div>
+        <p id="status-text">Clique no robô para falar</p>
+
+        <div class="result-chat" id="result-box">
+            <div class="chat-line">
+                <strong>Você disse (PT):</strong>
+                <span id="txt-original">...</span>
+            </div>
+            <div class="chat-line">
+                <strong>Robô traduziu:</strong>
+                <span id="txt-traduzido">...</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let audioChunks = [];
+        const robotIcon = document.getElementById('robot-icon');
+        const statusText = document.getElementById('status-text');
+        const resultBox = document.getElementById('result-box');
+        const txtOriginal = document.getElementById('txt-original');
+        const txtTraduzido = document.getElementById('txt-traduzido');
+
+        robotIcon.onclick = async () => {
+            if (mediaRecorder && mediaRecorder.state === "recording") return;
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                // Usando webm, que é mais compatível com Chrome/Edge para capturar voz
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = e => {
+                    if (e.data.size > 0) {
+                        audioChunks.push(e.data);
+                    }
+                };
+
+                mediaRecorder.onstop = processarAudio;
+
+                mediaRecorder.start();
+                robotIcon.classList.add('recording');
+                statusText.innerText = "🎤 Ouvindo... Fale agora!";
+                statusText.classList.add('recording-active');
+                
+                // Grava por 5 segundos
+                setTimeout(() => {
+                    if (mediaRecorder.state === "recording") mediaRecorder.stop();
+                }, 5000);
+
+            } catch (err) {
+                statusText.innerText = "Erro: Microfone não encontrado.";
+                statusText.style.color = 'red';
+            }
+        };
+
+        async function processarAudio() {
+            robotIcon.classList.remove('recording');
+            statusText.innerText = "⌛ Traduzindo...";
+            statusText.classList.remove('recording-active');
+
+            if (audioChunks.length === 0) {
+                statusText.innerText = "⚠️ Nenhum áudio capturado.";
+                return;
+            }
+
+            const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            console.log("Tamanho do áudio capturado:", audioBlob.size, "bytes");
+
+            const reader = new FileReader();
+            reader.readAsDataURL(audioBlob);
+            reader.onloadend = async () => {
+                const base64Audio = reader.result;
+                const idioma = document.getElementById('idioma').value;
+
+                try {
+                    const response = await fetch('/traduzir', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ audio: base64Audio, idioma: idioma })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.erro) {
+                        statusText.innerText = data.erro;
+                    } else {
+                        resultBox.style.display = 'block';
+                        txtOriginal.innerText = data.original;
+                        txtTraduzido.innerText = data.traduzido;
+                        statusText.innerText = "Pronto! Clique para falar novamente.";
+
+                        if (data.audio_url) {
+                            const audio = new Audio(data.audio_url + "?t=" + new Date().getTime());
+                            audio.play();
+                        }
+                    }
+                } catch (error) {
+                    statusText.innerText = "❌ Erro ao conectar com o servidor.";
+                }
+            };
+        }
+    </script>
+</body>
+</html>
