@@ -192,7 +192,7 @@
                         statusText.innerText = "Pronto! Clique para falar novamente.";
 
                         if (data.audio_url) {
-                            const audio = new Audio(data.audio_url + "?t=" + new Date().getTime());
+                            const audio = new Audio(data.audio_url);
                             audio.play();
                         }
                     }
