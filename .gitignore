@@ -20,3 +20,8 @@ resposta.mp3
 # Arquivos de sistema do Windows
 Thumbs.db
 desktop.ini
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
